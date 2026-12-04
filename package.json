@@ -1,0 +1,1 @@
+{"name":"echosight-web","private":true,"type":"module","dependencies":{"@tesseract.js-data/eng":"^1.0.0","barcode-detector":"^3.2.5","esbuild":"^0.28.2","onnxruntime-node":"^1.31.1","onnxruntime-web":"^1.31.1","tesseract.js":"^7.0.0"}}

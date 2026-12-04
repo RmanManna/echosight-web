@@ -1,0 +1,68 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>EchoSight browser test</title>
+<pre id="out">running…</pre>
+<script type="module">
+import { DepthFusion } from '../js/core/scene.js';
+import { AlertEngine } from '../js/core/alertEngine.js';
+import { ocr, scanCodes } from '../js/services.js';
+import { TextReader } from '../js/core/helpers.js';
+import { cosine } from '../js/core/face.js';
+
+const out = document.getElementById('out');
+const log = (...a) => { out.textContent += '\n' + a.join(' '); };
+const results = {};
+const img = async (src) => { const i = new Image(); i.src = src; await i.decode(); return i; };
+const worker = (path, init) => new Promise((resolve, reject) => {
+  const w = new Worker(new URL(path, import.meta.url), { type: 'module' });
+  w.onmessage = (e) => e.data.type === 'ready' ? resolve({ w, ready: e.data }) : reject(new Error(e.data.message));
+  w.onerror = (e) => reject(new Error(e.message));
+  w.postMessage(init);
+});
+const ask = (w, msg, transfer) => new Promise((resolve) => { w.onmessage = (e) => resolve(e.data); w.postMessage(msg, transfer); });
+
+try {
+  log('crossOriginIsolated', self.crossOriginIsolated);
+  const det = await worker('../js/workers/detector.worker.js', { type: 'init', modelURL: new URL('../models/yolov8n.onnx', location).href, preferGPU: !location.search.includes('wasm') });
+  log('detector ready', det.ready.backend, Math.round(det.ready.loadMs) + 'ms');
+  const bus = await img('bus.jpg');
+  let r;
+  const times = [];
+  for (let i = 0; i < 5; i++) { const b = await createImageBitmap(bus); r = await ask(det.w, { type: 'frame', id: i, bitmap: b }, [b]); times.push(r.timing.infer); }
+  const located = new DepthFusion().locate(r.detections);
+  results.yolo = r.detections.map((d) => `${d.label} ${d.confidence.toFixed(2)}`);
+  log('YOLO bus.jpg:', results.yolo.join(', '), '| infer ms', times.map(Math.round).join('/'));
+  log('located:', located.map((o) => `${o.label} ${o.bearing.toFixed(0)}° ${o.distance?.toFixed(1)}m`).join(', '));
+  const eng = new AlertEngine();
+  let alert, t = 0;
+  for (let i = 0; i < 4; i++) { t += 0.2; alert = eng.evaluate(located, t, true) ?? alert; }
+  log('alert:', alert?.message);
+  log('describe:', eng.describeScene(located));
+
+  const face = await worker('../js/workers/face.worker.js', { type: 'init', yunetURL: new URL('../models/yunet.onnx', location).href, sfaceURL: new URL('../models/sface.onnx', location).href, preferGPU: !location.search.includes('wasm') });
+  log('face ready', face.ready.backend, Math.round(face.ready.loadMs) + 'ms');
+  const z = await img('zidane.jpg');
+  const fr = await ask(face.w, { type: 'frame', bitmap: await createImageBitmap(z), minimumSize: 0.05 });
+  const fr2 = await ask(face.w, { type: 'frame', bitmap: await createImageBitmap(z), minimumSize: 0.05 });
+  log('faces:', fr.faces.length, fr.faces.map((f) => `q ${f.quality.toFixed(2)} size ${f.size.toFixed(2)} yaw ${f.yaw.toFixed(2)}`).join(' | '), '|', Math.round(fr2.ms) + 'ms');
+  if (fr.faces.length >= 2) log('same face twice', cosine(fr.faces[0].embedding, fr2.faces[0].embedding).toFixed(4), '| two people', cosine(fr.faces[0].embedding, fr.faces[1].embedding).toFixed(3));
+  results.faces = fr.faces.length;
+
+  const sign = await img('sign.png');
+  const c = document.createElement('canvas'); c.width = sign.width; c.height = sign.height; c.getContext('2d').drawImage(sign, 0, 0);
+  const t0 = performance.now();
+  const lines = await ocr(c);
+  log('OCR:', TextReader.spoken(TextReader.assess(TextReader.shortText(lines), 0.8)), Math.round(performance.now() - t0) + 'ms');
+  results.ocr = lines.map((l) => l.text);
+
+  const q = await img('qr.png');
+  const c2 = document.createElement('canvas'); c2.width = q.width; c2.height = q.height; c2.getContext('2d').drawImage(q, 0, 0);
+  const codes = await scanCodes(c2);
+  log('code:', codes[0]?.spoken);
+  results.code = codes[0]?.payload;
+  log('DONE');
+} catch (e) {
+  log('ERROR', e.message, e.stack);
+}
+window.__results = results;
+</script>

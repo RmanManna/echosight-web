@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>EchoSight</title>
+  <meta name="description" content="EchoSight: hear what's around you. Object detection, reading, and familiar-face recognition that run on your phone.">
+  <meta name="theme-color" content="#0A1020">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="EchoSight">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <a class="skip" href="#main-controls">Skip to controls</a>
+
+  <!-- First run / start screen. Starting needs a tap: browsers only allow camera, speech and sound after one. -->
+  <section id="welcome" class="welcome" aria-labelledby="welcome-title">
+    <div class="welcome-inner">
+      <img src="icons/icon-192.png" alt="" class="welcome-logo" width="96" height="96">
+      <h1 id="welcome-title">EchoSight</h1>
+      <p class="lede">Hear what's around you. EchoSight uses your phone's camera to tell you what's ahead, how far away it is, and which side it's on.</p>
+      <ul class="facts">
+        <li><strong>Runs on your phone.</strong> The camera picture is never uploaded. Object and face recognition happen in this browser.</li>
+        <li><strong>An aid, not a replacement.</strong> Keep using your cane or guide dog.</li>
+        <li><strong>Best with headphones.</strong> Sounds come from the side the object is on.</li>
+      </ul>
+      <button id="start" class="btn btn-primary btn-xl" type="button">Start EchoSight</button>
+      <p id="load-status" class="load-status" role="status" aria-live="polite"></p>
+      <div class="progress" aria-hidden="true"><div id="load-bar"></div></div>
+      <p class="fine">First start downloads the detection model (about 13 MB). After that it works offline. Hold the phone upright at chest height, camera facing forward.</p>
+    </div>
+  </section>
+
+  <main id="app" class="app" hidden>
+    <header class="topbar">
+      <div class="brand"><img src="icons/icon-192.png" alt="" width="28" height="28"><span>EchoSight</span></div>
+      <p id="mode-chip" class="chip" role="status">Paused</p>
+      <button id="open-settings" class="icon-btn" type="button" aria-label="Settings">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.6 7.6 0 0 0 1.7 1l.3 2.6h4l.4-2.6a7.6 7.6 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>
+      </button>
+    </header>
+
+    <div class="camera" id="camera-card">
+      <video id="video" playsinline muted autoplay aria-hidden="true"></video>
+      <canvas id="overlay" aria-hidden="true"></canvas>
+      <p id="camera-banner" class="camera-banner" hidden role="alert"></p>
+      <p id="find-banner" class="find-banner" hidden></p>
+    </div>
+
+    <section class="lanes" aria-label="What's in each direction">
+      <div class="lane" id="lane-left"><span class="lane-name">Left</span><span class="lane-value">Clear</span></div>
+      <div class="lane" id="lane-ahead"><span class="lane-name">Ahead</span><span class="lane-value">Clear</span></div>
+      <div class="lane" id="lane-right"><span class="lane-name">Right</span><span class="lane-value">Clear</span></div>
+    </section>
+
+    <p id="said" class="said" aria-live="off">Tap Start guidance, or ask a question.</p>
+    <p id="sr-live" class="visually-hidden" aria-live="assertive"></p>
+
+    <section id="main-controls" class="controls" aria-label="Controls">
+      <div class="primary-row">
+        <button id="guidance" class="btn btn-primary btn-big" type="button" aria-pressed="false">Start guidance</button>
+        <button id="ask" class="btn btn-ask btn-big" type="button" aria-label="Ask. Tap and say a command">
+          <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path fill="currentColor" d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-2.1a7 7 0 0 0 6-6.9z"/></svg>
+          <span>Ask</span>
+        </button>
+      </div>
+      <div class="grid">
+        <button class="act" data-cmd="describe" type="button">What's around me</button>
+        <button class="act" data-cmd="whatsAhead" type="button">What's ahead</button>
+        <button class="act" data-cmd="readText" type="button">Read</button>
+        <button class="act" data-cmd="find" type="button">Find…</button>
+        <button class="act" data-cmd="whoIsHere" type="button">Who's here</button>
+        <button class="act" data-cmd="describeScene" type="button">Describe scene</button>
+        <button class="act" data-cmd="scanCode" type="button">Scan code</button>
+        <button class="act" data-cmd="identifyMoney" type="button">Money</button>
+        <button class="act" data-cmd="whatColor" type="button">Color</button>
+        <button class="act" data-cmd="howBright" type="button">Lights</button>
+        <button class="act" data-cmd="whereAmI" type="button">Where am I</button>
+        <button class="act" data-cmd="places" type="button">Places</button>
+        <button class="act" data-cmd="quiet" type="button" id="quiet-btn" aria-pressed="false">Quiet mode</button>
+        <button class="act" data-cmd="repeatLast" type="button">Repeat</button>
+        <button class="act" data-cmd="tutorial" type="button">Tutorial</button>
+        <button class="act" data-cmd="help" type="button">What can I say</button>
+      </div>
+      <form id="type-form" class="type-form">
+        <label for="type-input" class="visually-hidden">Type a command</label>
+        <input id="type-input" type="text" placeholder="Or type: find the chair, read this…" autocomplete="off" enterkeyhint="go">
+        <button class="btn" type="submit">Go</button>
+      </form>
+    </section>
+  </main>
+
+  <!-- Find -->
+  <dialog id="find-dialog" class="sheet" aria-labelledby="find-title">
+    <form method="dialog" class="sheet-inner">
+      <h2 id="find-title">Find something</h2>
+      <p class="hint">Pick a thing to be guided to, or type text on a sign (like "restroom" or "room 204").</p>
+      <div class="chips" id="find-chips"></div>
+      <label class="field"><span>Find text on a sign</span><input id="find-text" type="text" placeholder="restroom, exit, room 204"></label>
+      <div class="sheet-actions">
+        <button class="btn" value="cancel" type="submit">Close</button>
+        <button class="btn btn-primary" id="find-text-go" type="button">Find text</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Reading -->
+  <dialog id="read-dialog" class="sheet" aria-labelledby="read-title">
+    <div class="sheet-inner">
+      <h2 id="read-title">Read</h2>
+      <div class="segmented" role="radiogroup" aria-label="What to read">
+        <button type="button" role="radio" aria-checked="true" data-mode="short">Sign or label</button>
+        <button type="button" role="radio" aria-checked="false" data-mode="page">Whole page</button>
+      </div>
+      <p id="read-status" class="hint" role="status">Point the camera at the text and tap Read now.</p>
+      <div id="read-text" class="read-text" tabindex="0"></div>
+      <div class="sheet-actions wrap">
+        <button class="btn" type="button" id="read-prev" aria-label="Previous sentence">Back</button>
+        <button class="btn" type="button" id="read-pause">Pause</button>
+        <button class="btn" type="button" id="read-next" aria-label="Next sentence">Next</button>
+        <button class="btn btn-primary" type="button" id="read-go">Read now</button>
+        <button class="btn" type="button" id="read-close">Close</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Places -->
+  <dialog id="places-dialog" class="sheet" aria-labelledby="places-title">
+    <div class="sheet-inner">
+      <h2 id="places-title">Places</h2>
+      <p class="hint">Saves your GPS position so EchoSight can point you back to it. Works outdoors; GPS is accurate to about 5–15 meters.</p>
+      <label class="field"><span>Name this spot</span><input id="place-name" type="text" placeholder="front door, bus stop"></label>
+      <button class="btn btn-primary" type="button" id="place-save">Remember this spot</button>
+      <ul id="place-list" class="list"></ul>
+      <label class="field"><span>Walking directions to an address</span><input id="dest" type="text" placeholder="public library"></label>
+      <button class="btn" type="button" id="dest-go">Open walking directions</button>
+      <div class="sheet-actions"><button class="btn" type="button" data-close>Close</button></div>
+    </div>
+  </dialog>
+
+  <!-- Familiar people -->
+  <dialog id="people-dialog" class="sheet" aria-labelledby="people-title">
+    <div class="sheet-inner">
+      <h2 id="people-title">Familiar People</h2>
+      <div id="people-body"></div>
+      <div class="sheet-actions"><button class="btn" type="button" data-close>Close</button></div>
+    </div>
+  </dialog>
+
+  <!-- Settings -->
+  <dialog id="settings-dialog" class="sheet" aria-labelledby="settings-title">
+    <div class="sheet-inner">
+      <h2 id="settings-title">Settings</h2>
+
+      <h3>Alerts</h3>
+      <label class="field"><span>What to announce</span>
+        <select id="s-verbosity"><option value="minimal">Only when it matters (urgent only)</option><option value="normal">Things in my way (recommended)</option><option value="detailed">Everything it sees</option></select></label>
+      <label class="field"><span>Pace</span>
+        <select id="s-pace"><option value="calm">Calm</option><option value="standard">Standard</option><option value="frequent">Frequent</option></select></label>
+      <label class="field"><span>Warn me from <output id="o-warn"></output></span><input id="s-warn" type="range" min="1.5" max="5" step="0.5"></label>
+      <label class="field"><span>Say "stop" from <output id="o-urgent"></output></span><input id="s-urgent" type="range" min="0.5" max="2" step="0.25"></label>
+      <label class="field"><span>Units</span><select id="s-unit"><option value="meters">Meters</option><option value="feet">Feet</option></select></label>
+      <label class="field"><span>Language of alerts</span><select id="s-language"><option value="english">English</option><option value="spanish">Español (borrador)</option></select></label>
+      <label class="toggle"><input id="s-dangers" type="checkbox"><span>In quiet mode, still say real dangers</span></label>
+
+      <h3>Voice, sound and vibration</h3>
+      <label class="field"><span>Voice</span><select id="s-voice"></select></label>
+      <label class="field"><span>Speaking rate <output id="o-rate"></output></span><input id="s-rate" type="range" min="0.6" max="1.6" step="0.1"></label>
+      <label class="toggle"><input id="s-sounds" type="checkbox"><span>Direction sounds (left / right, best with headphones)</span></label>
+      <label class="toggle"><input id="s-vibration" type="checkbox"><span>Vibration <small id="vib-note"></small></span></label>
+      <label class="toggle"><input id="s-sr" type="checkbox"><span>I use a screen reader (send speech to VoiceOver / TalkBack instead)</span></label>
+
+      <h3>Familiar People</h3>
+      <button class="btn" type="button" id="open-people">Set up Familiar People…</button>
+
+      <h3>Safety</h3>
+      <label class="toggle"><input id="s-fall" type="checkbox"><span>Fall detection (asks if you're okay after a hard fall)</span></label>
+      <label class="field"><span>Helper's phone number (for "I need help")</span><input id="s-helper" type="tel" placeholder="+1 555 123 4567" autocomplete="tel"></label>
+
+      <h3>Display</h3>
+      <label class="toggle"><input id="s-boxes" type="checkbox"><span>Show boxes on the camera picture</span></label>
+      <label class="field"><span>Appearance</span><select id="s-theme"><option value="auto">Match the system</option><option value="dark">Dark</option><option value="light">Light</option></select></label>
+      <label class="toggle"><input id="s-gpu" type="checkbox"><span>Use the graphics chip (WebGPU) when available</span></label>
+
+      <h3>Performance</h3>
+      <dl id="perf" class="perf"></dl>
+
+      <h3>About</h3>
+      <p class="hint">EchoSight web is the browser version of the EchoSight iPhone app, a student project. Object detection uses YOLOv8n (Ultralytics, AGPL-3.0). Face recognition uses YuNet and SFace from OpenCV Zoo (MIT, Apache-2.0). Reading uses Tesseract. Distances are estimated from how big things look, because browsers can't use the iPhone's depth sensor. Walls and unrecognized obstacles are not detected in the browser version.</p>
+      <button class="btn btn-danger" type="button" id="reset-all">Erase all EchoSight data on this device</button>
+      <div class="sheet-actions"><button class="btn btn-primary" type="button" data-close>Done</button></div>
+    </div>
+  </dialog>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+import ort from 'onnxruntime-node';
+import fs from 'node:fs';
+import { yoloInput, yoloDecode } from '../js/vision/yolo.js';
+import { COCO } from '../js/core/voiceCommand.js';
+const img = { data: new Uint8ClampedArray(fs.readFileSync('test/yolo640.rgba')), width: 640, height: 640 };
+const s = await ort.InferenceSession.create('models/yolov8n.onnx');
+const t0 = performance.now();
+const out = await s.run({ images: new ort.Tensor('float32', yoloInput(img), [1, 3, 640, 640]) });
+const t1 = performance.now();
+const dets = yoloDecode(out.output0.data);
+console.log(`inference ${(t1 - t0).toFixed(0)} ms, decode ${(performance.now() - t1).toFixed(1)} ms`);
+const got = dets.map((d) => [COCO.indexOf(d.label), +d.confidence.toFixed(3)]);
+const ref = JSON.parse(fs.readFileSync('test/yolo_ref.json'));
+console.log('JS ', JSON.stringify(got)); console.log('ref', JSON.stringify(ref));
+process.exit(JSON.stringify(got) === JSON.stringify(ref) ? 0 : 1);
