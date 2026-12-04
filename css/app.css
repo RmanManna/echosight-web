@@ -90,11 +90,12 @@ button, input, select { font: inherit; color: inherit; }
 .find-banner { bottom: 12px; background: rgba(10,16,32,.85); color: #fff; border: 1px solid rgba(255,255,255,.2); }
 
 .lanes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.lane { background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--r-control); padding: 10px 10px 12px; display: grid; gap: 2px; min-height: 72px; border-top: 5px solid var(--clear); }
+.lane { --lane: var(--clear); position: relative; overflow: hidden; background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--r-control); padding: 16px 10px 12px; display: grid; gap: 2px; min-height: 72px; }
+.lane::before { content: ""; position: absolute; top: 6px; left: 10px; right: 10px; height: 4px; border-radius: 2px; background: var(--lane); }
 .lane-name { font-size: 14px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
 .lane-value { font-weight: 700; font-size: 17px; overflow-wrap: anywhere; }
-.lane.warning { border-top-color: var(--warning); }
-.lane.urgent { border-top-color: var(--urgent); background: color-mix(in srgb, var(--urgent) 18%, var(--surface)); }
+.lane.warning { --lane: var(--warning); }
+.lane.urgent { --lane: var(--urgent); background: color-mix(in srgb, var(--urgent) 18%, var(--surface)); }
 
 .said { margin: 0; padding: 14px 16px; background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--r-control); font-size: 19px; font-weight: 600; min-height: 3.2em; }
 .said.urgent { border-color: var(--urgent); }
@@ -139,8 +140,8 @@ button, input, select { font: inherit; color: inherit; }
 .perf { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 0; }
 .perf dt { color: var(--muted); }
 .perf dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 600; }
-.callout { background: var(--surface); border: 1px solid var(--hairline); border-left: 5px solid var(--accent); border-radius: var(--r-control); padding: 12px 14px; }
-.callout.warn { border-left-color: var(--warning); }
+.callout { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: var(--r-control); padding: 12px 14px; }
+.callout.warn { background: color-mix(in srgb, var(--warning) 12%, var(--surface)); border-color: color-mix(in srgb, var(--warning) 50%, transparent); }
 .enroll-step { font-size: 22px; font-weight: 700; }
 .meter { height: 10px; background: var(--track); border-radius: 5px; overflow: hidden; }
 .meter div { height: 100%; background: var(--clear); width: 0; transition: width .2s; }
